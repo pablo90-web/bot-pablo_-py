@@ -1,0 +1,100 @@
+# =============================
+# BOT DE TRADING ULTRA PRO CON TELEGRAM
+# =============================
+
+import yfinance as yf
+import pandas as pd
+import ta
+import requests
+import time
+
+# =============================
+# CONFIGURACIÓN
+# =============================
+
+symbol = "BTC-USD"
+
+chat_id = "7131138952"
+token = "8659900758:AAGWof9HUf2RG8pvIBXy5o7_AjNbwIqvHSg"
+
+ultima_senal = None
+
+# =============================
+# TELEGRAM
+# =============================
+
+def enviar_mensaje(texto):
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    payload = {"chat_id": chat_id, "text": texto}
+
+    try:
+        requests.post(url, data=payload)
+    except:
+        print("Error enviando mensaje")
+
+# =============================
+# DATOS DE MERCADO
+# =============================
+
+def obtener_datos():
+    try:
+        data = yf.download(symbol, period="1d", interval="5m")
+        return data
+    except:
+        return pd.DataFrame()
+
+# =============================
+# ANALISIS
+# =============================
+
+def analizar(data):
+
+    global ultima_senal
+
+    if data.empty:
+        return None
+
+    data["RSI"] = ta.momentum.RSIIndicator(data["Close"], window=14).rsi()
+
+    macd = ta.trend.MACD(data["Close"])
+    data["MACD"] = macd.macd()
+    data["MACD_signal"] = macd.macd_signal()
+
+    rsi = data["RSI"].iloc[-1]
+    macd_val = data["MACD"].iloc[-1]
+    macd_signal = data["MACD_signal"].iloc[-1]
+
+    señal = None
+
+    if rsi < 30 and macd_val > macd_signal:
+        señal = "📈 COMPRAR"
+
+    elif rsi > 70 and macd_val < macd_signal:
+        señal = "📉 VENDER"
+
+    if señal and señal != ultima_senal:
+        ultima_senal = señal
+        return señal
+
+    return None
+
+# =============================
+# BOT PRINCIPAL
+# =============================
+
+print("BOT DE TRADING ULTRA PRO INICIADO")
+
+enviar_mensaje("🤖 Bot de trading iniciado correctamente")
+
+while True:
+
+    datos = obtener_datos()
+
+    señal = analizar(datos)
+
+    if señal:
+        mensaje = f"Señal para {symbol}\n{señal}"
+        enviar_mensaje(mensaje)
+        print(mensaje)
+
+    time.sleep(300)
